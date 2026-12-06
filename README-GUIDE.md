@@ -174,7 +174,7 @@ and managed environments.
 
 ## Citation
 
-Kumakura, D. (2026). *retiaudit: Inspect Python Selection Hints Without Starting Python* [Software]. [DOI: 10.5281/zenodo.24210475](https://doi.org/10.5281/zenodo.24210475).
+Kumakura, D. (2026). *retiaudit: Inspect Python selection hints without starting Python* [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.24210475](https://doi.org/10.5281/zenodo.24210475)
 
 Citation metadata: [CITATION.cff](CITATION.cff).
 
