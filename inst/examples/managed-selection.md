@@ -64,7 +64,7 @@ This demonstrates one failure mode, not every cause of ModuleNotFoundError.
 
 ## What this cannot diagnose
 
-retiaudit 0.1.0 does not observe runtime `use_python()` requests. The report in
+retiaudit does not observe runtime `use_python()` requests. The report in
 [reticulate #1809](https://github.com/rstudio/reticulate/issues/1809) includes
 such a request, and that report already has a maintainer response and a
 confirmed workaround. This example illustrates a related environment-variable

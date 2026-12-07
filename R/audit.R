@@ -1,10 +1,25 @@
 # This intentionally does not load reticulate or call Python discovery.
 .audit_keys <- c("RETICULATE_PYTHON", "RETICULATE_PYTHON_ENV",
                  "RETICULATE_USE_MANAGED_VENV", "VIRTUAL_ENV",
-                 "RETICULATE_PYTHON_FALLBACK", "WORKON_HOME")
+                 "RETICULATE_PYTHON_FALLBACK", "WORKON_HOME",
+                 "RETICULATE_VIRTUALENV_ROOT")
 
 .audit_path <- function(x) normalizePath(path.expand(x), winslash = "/", mustWork = FALSE)
 .audit_file <- function(x) nzchar(x) && file.exists(path.expand(x)) && !dir.exists(path.expand(x))
+# Whether file x lies inside directory dir (both normalized, case-insensitive on Windows).
+.audit_within <- function(x, dir) {
+  x <- .audit_path(x)
+  dir <- sub("/+$", "", .audit_path(dir))
+  if (.Platform$OS.type == "windows") { x <- tolower(x); dir <- tolower(dir) }
+  startsWith(x, paste0(dir, "/"))
+}
+# reticulate treats pyproject.toml as Poetry only when it has a [tool.poetry] table.
+# Lines are matched, never evaluated or reported.
+.audit_poetry <- function(path) {
+  if (!.audit_file(path)) return(FALSE)
+  lines <- tryCatch(readLines(path, warn = FALSE), error = function(e) character())
+  any(grepl("^[[:space:]]*[[][[]?[[:space:]]*tool[.]poetry([.[:space:]]|[]]|$)", lines))
+}
 .audit_same <- function(x, y) {
   x <- .audit_path(x)
   y <- .audit_path(y)
@@ -14,6 +29,7 @@
 
 # Pure classifier separated from observation for reproducible tests.
 .audit_classify <- function(env, markers, version, intent, expected) {
+  python_env <- attr(env, "python_env")
   findings <- data.frame(code = character(), severity = character(),
                          message = character(), action = character())
   add <- function(code, severity, message, action) {
@@ -48,6 +64,13 @@
     add("PYTHON_OVERRIDES_ENV", "info", "RETICULATE_PYTHON takes precedence over RETICULATE_PYTHON_ENV.",
         "Check whether the lower-priority setting is still intentional.")
   }
+  if (named && identical(python_env, "missing-path")) {
+    add("INVALID_PYTHON_ENV", "error", "RETICULATE_PYTHON_ENV looks like a path but no such directory exists.",
+        "Check the environment path, or use an environment name.")
+  } else if (named && identical(python_env, "name-not-found")) {
+    add("PYTHON_ENV_NAME_UNVERIFIED", "info", "RETICULATE_PYTHON_ENV names an environment that is not in the virtualenv root.",
+        "It may be a conda environment, which this audit cannot see without running conda; otherwise check the name.")
+  }
   if (intent == "managed") {
     if (explicit && !managed) {
       add("EXPLICIT_OVERRIDE_BLOCKS_MANAGED", "warning", "An explicit interpreter override takes precedence over managed selection.",
@@ -69,7 +92,7 @@
           "Decide whether the local environment or managed requirements should be used. No directory needs to be deleted by this audit.")
     }
     if (!managed && !explicit && !named && !force && tooling) {
-      add("PROJECT_TOOLING_HINT", "info", "A Poetry or Pipenv marker is present; a corresponding environment can precede managed fallback.",
+      add("PROJECT_TOOLING_HINT", "info", "A Poetry project ([tool.poetry] in pyproject.toml) or a Pipfile is present; a corresponding environment can precede managed fallback.",
           "Verify the environment using the relevant project tool; marker presence alone does not prove an environment exists.")
     }
     if (!managed && !explicit && !named && !force && nzchar(env[["RETICULATE_PYTHON_FALLBACK"]])) {
@@ -92,6 +115,12 @@
     } else if (explicit && !managed && !.audit_same(env[["RETICULATE_PYTHON"]], expected)) {
       add("EXPECTED_OVERRIDE_MISMATCH", "warning", "The explicit interpreter override differs from the expected interpreter.",
           "Review the intended interpreter in a fresh R session.")
+    } else if (!explicit && active && !.audit_within(expected, env[["VIRTUAL_ENV"]])) {
+      add("EXPECTED_ACTIVATED_MISMATCH", "warning", "An activated virtual environment can be selected instead of the expected interpreter.",
+          "Deactivate it, or set RETICULATE_PYTHON to the expected interpreter in a fresh R session.")
+    } else if (!explicit && !named && !active && local) {
+      add("EXPECTED_LOCAL_ENV_MISMATCH", "warning", "A project-local virtual environment can be selected instead of the expected interpreter.",
+          "Set RETICULATE_PYTHON to the expected interpreter, or use the local environment deliberately.")
     } else if (managed) {
       add("EXPECTED_WITH_MANAGED", "info", "Managed selection does not pin the expected interpreter path.",
           "Use either a managed requirements policy or a deliberately selected existing interpreter.")
@@ -128,15 +157,23 @@ audit_python <- function(project = getwd(), intent = c("inspect", "managed", "ex
   attr(env, "configured") <- configured
   version <- tryCatch(as.character(utils::packageVersion("reticulate")), error = function(e) NA_character_)
   markers <- data.frame(
-    name = c(".venv", "venv", ".virtualenv", "virtualenv", "pyproject.toml", "Pipfile", "renv.lock", ".Rprofile", ".Renviron"),
+    name = c(".venv", "venv", ".virtualenv", "virtualenv", "pyproject.toml [tool.poetry]", "Pipfile", "renv.lock", ".Rprofile", ".Renviron"),
     kind = c(rep("virtualenv", 4), rep("tooling", 2), "lockfile", rep("startup", 2)),
     present = FALSE)
   for (i in seq_len(nrow(markers))) {
     path <- file.path(project, markers$name[i])
     markers$present[i] <- if (markers$kind[i] == "virtualenv")
-      dir.exists(path) && file.exists(file.path(path, "pyvenv.cfg")) else .audit_file(path)
+      dir.exists(path) && file.exists(file.path(path, "pyvenv.cfg"))
+    else if (markers$name[i] == "pyproject.toml [tool.poetry]") .audit_poetry(file.path(project, "pyproject.toml"))
+    else .audit_file(path)
   }
-  root <- if (nzchar(env[["WORKON_HOME"]])) env[["WORKON_HOME"]] else "~/.virtualenvs"
+  # Same precedence as reticulate::virtualenv_root().
+  root <- if (configured[["RETICULATE_VIRTUALENV_ROOT"]]) env[["RETICULATE_VIRTUALENV_ROOT"]]
+          else if (configured[["WORKON_HOME"]]) env[["WORKON_HOME"]] else "~/.virtualenvs"
+  attr(env, "python_env") <- if (!nzchar(env[["RETICULATE_PYTHON_ENV"]])) "unset"
+    else if (grepl("[/\\]", env[["RETICULATE_PYTHON_ENV"]])) {
+      if (dir.exists(path.expand(env[["RETICULATE_PYTHON_ENV"]]))) "ok" else "missing-path"
+    } else if (dir.exists(file.path(path.expand(root), env[["RETICULATE_PYTHON_ENV"]]))) "ok" else "name-not-found"
   default_env <- file.path(path.expand(root), "r-reticulate")
   markers <- rbind(markers, data.frame(name = "r-reticulate (virtualenv root)", kind = "virtualenv-root",
     present = dir.exists(default_env) && file.exists(file.path(default_env, "pyvenv.cfg"))))
@@ -177,7 +214,8 @@ audit_markdown <- function(report) {
   if (!nrow(report$findings)) lines <- c(lines, "No visible conflict detected. This does not establish that Python will work.")
   for (i in seq_len(nrow(report$findings))) lines <- c(lines,
     sprintf("- **%s [%s]**: %s %s", report$findings$code[i], report$findings$severity[i], report$findings$message[i], report$findings$action[i]))
-  c(lines, "", report$scope, "", "Local paths, environment values, startup-file contents, and package requirements are omitted. Review before sharing.")
+  c(lines, "", report$scope,
+    "To confirm the interpreter reticulate would choose, run reticulate::py_discover_config() in a fresh R session.", "", "Local paths, environment values, startup-file contents, and package requirements are omitted. Review before sharing.")
 }
 
 #' @export

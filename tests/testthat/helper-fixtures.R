@@ -1,6 +1,7 @@
 with_clean_hints <- function(code) {
   keys <- c("RETICULATE_PYTHON", "RETICULATE_PYTHON_ENV", "RETICULATE_USE_MANAGED_VENV",
-            "VIRTUAL_ENV", "RETICULATE_PYTHON_FALLBACK", "WORKON_HOME")
+            "VIRTUAL_ENV", "RETICULATE_PYTHON_FALLBACK", "WORKON_HOME",
+            "RETICULATE_VIRTUALENV_ROOT")
   old <- Sys.getenv(keys, unset = NA_character_)
   on.exit({
     Sys.unsetenv(keys)

@@ -101,11 +101,11 @@ managed or an existing environment deliberately.
 
 | Hint | Examples |
 |---|---|
-| Explicit overrides | interpreter path, named environment |
+| Explicit overrides | interpreter path, named environment (a missing path or an unknown name is flagged) |
 | Managed environments | enable and disable flags, with their precedence |
 | Active environments | activated virtualenv, project-local virtualenv folders |
-| Other markers | Poetry and Pipenv files, interpreter fallback, default `r-reticulate` environment |
-| Consistency | missing interpreter files, disagreement with an expected path |
+| Other markers | Poetry projects (`[tool.poetry]` in `pyproject.toml`), Pipenv files, interpreter fallback, default `r-reticulate` environment (`RETICULATE_VIRTUALENV_ROOT` or `WORKON_HOME`) |
+| Consistency | missing interpreter files, an expected path that an override, an activated environment or a local `.venv` would win over |
 | Startup | presence of `.Rprofile`, `.Renviron` and `renv.lock` (contents are not read) |
 
 The audit checks that a file exists, not that it is a working Python. It

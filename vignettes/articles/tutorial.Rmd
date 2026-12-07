@@ -112,12 +112,13 @@ audit_python(project = "path/to/project", intent = "managed")$findings
 
 ```text
                   code severity                                                                                         message
-1 PROJECT_TOOLING_HINT     info A Poetry or Pipenv marker is present; a corresponding environment can precede managed fallback.
+1 PROJECT_TOOLING_HINT     info A Poetry project ([tool.poetry] in pyproject.toml) or a Pipfile is present; a corresponding environment can precede managed fallback.
                                                                                                                action
 1 Verify the environment using the relevant project tool; marker presence alone does not prove an environment exists.
 ```
 
-This is what a project with a `pyproject.toml` returns. The file does not prove that a Poetry environment
+This is what a project whose `pyproject.toml` has a `[tool.poetry]` table returns; a uv or PEP 621 `pyproject.toml`
+without it is not counted, as in reticulate. The file does not prove that a Poetry environment
 exists, so the finding is `info`: it asks you to look, it does not say something is wrong. `report$markers` lists
 every project file that was checked and whether it is present.
 

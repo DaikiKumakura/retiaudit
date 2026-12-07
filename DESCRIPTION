@@ -1,6 +1,6 @@
 Package: retiaudit
 Title: Inspect Python Selection Hints Without Starting Python
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: person("Daiki", "Kumakura", email = "55353329+DaikiKumakura@users.noreply.github.com", role = c("aut", "cre"))
 Description: A read-only preflight for Python environment selection with
     reticulate. Identifies explicit overrides, project-local environment hints,
