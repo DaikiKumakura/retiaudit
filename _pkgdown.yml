@@ -36,7 +36,7 @@ navbar:
       text: Downloads
       menu:
         - text: Release
-          href: "https://github.com/DaikiKumakura/retiaudit/releases/tag/v0.1.0"
+          href: "https://github.com/DaikiKumakura/retiaudit/releases/tag/v0.1.1"
         - text: R-universe
           href: "https://daikikumakura.r-universe.dev/retiaudit"
         - text: Zenodo
