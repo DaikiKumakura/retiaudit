@@ -62,6 +62,7 @@ nothing in the way it prints `No visible conflict detected. This does not establ
 - **Results:** Checks cover visible overrides and project settings without loading reticulate or starting Python.
 - **Limitations:** The audit cannot establish which Python a later R session actually starts or whether that environment works.
 - **Reproduction:** [tests/testthat](https://github.com/DaikiKumakura/retiaudit/tree/main/tests/testthat).
+- **Optional Windows integration check:** Run [the standalone script](tools/check-windows-python.R) in a fresh R process: `Rscript --vanilla tools/check-windows-python.R REQUESTED_PYTHON [EXPECTED_PYTHON] [MODULE]`. It starts Python to verify the actual executable and import; the default audit does not.
 
 ## Citation
 
